@@ -108,7 +108,7 @@ emitter.isActive // true while any particle may be alive
 emitter.activeCount // slots simulated and drawn
 ```
 
-For one shot effects, set `rate = 0f` and only `burst`.
+For one shot effects, set `rate = 0f` and only `burst`. A burst spawns every particle where the emitter is, so one emitter can be moved and burst somewhere else each frame; particles emitted by `rate` are spread along how the emitter moved, leaving an even trail.
 
 ```kotlin
 val explosion =
