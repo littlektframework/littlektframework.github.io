@@ -100,6 +100,7 @@ onUpdate { dt ->
 ```kotlin
 emitter.emitting = false // stop spawning at rate; live particles finish
 emitter.timeScale = 0.5f // slow motion
+emitter.sizeScale = 2f // size of particles spawned from now on
 emitter.burst(800) // spawn now, whether emitting or not
 emitter.clear() // remove every particle
 

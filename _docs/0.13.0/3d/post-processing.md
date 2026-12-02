@@ -100,6 +100,89 @@ post.process(commandEncoder, hdrTarget.view, hdrTarget.width, hdrTarget.height)
 
 Releasing the effect releases its target and textures.
 
+## Fog
+
+A [FogEffect](https://github.com/littlektframework/littlekt/blob/master/core/src/commonMain/kotlin/com/littlekt/graphics/postprocess/FogEffect.kt) fades the scene into `color` by distance, plus height fog that is thickest at `baseHeight` and thins out above it. Put it before the `Tonemapper`. Works with perspective and orthographic cameras.
+
+```kotlin
+val fog =
+    FogEffect(device).apply {
+        color = Color(0.02f, 0.03f, 0.045f) // linear HDR
+        density = 0.015f
+        startDistance = 12f
+        heightDensity = 0.12f // 0 turns height fog off
+        heightFalloff = 0.7f
+        baseHeight = 0.3f
+        maxOpacity = 0.95f
+        skyAmount = 1f // fog over empty pixels
+    }
+val post = PostProcessor(device).apply { effects += listOf(fog, tonemapper) }
+```
+
+It reads the scene depth. Set it and the camera each frame, before `process`. Pass `depthSampleCount` for a multisampled depth texture.
+
+```kotlin
+fog.setDepthTexture(0, depthTarget.depthView)
+fog.setCamera(camera)
+post.process(commandEncoder, hdrTarget.view, hdrTarget.width, hdrTarget.height)
+```
+
+## Ambient Occlusion
+
+An [AmbientOcclusionEffect](https://github.com/littlektframework/littlekt/blob/master/core/src/commonMain/kotlin/com/littlekt/graphics/postprocess/AmbientOcclusionEffect.kt) darkens creases, corners, and contact points from the scene depth alone. Put it before the `FogEffect` and `Tonemapper`.
+
+```kotlin
+val ao =
+    AmbientOcclusionEffect(device).apply {
+        radius = 0.75f // world units
+        intensity = 1.5f
+        bias = 0.03f // raise if flat surfaces get blotchy
+        sampleCount = 16 // up to MAX_SAMPLES
+        maxDistance = 80f
+    }
+val post = PostProcessor(device).apply { effects += listOf(ao, fog, tonemapper) }
+```
+
+It takes two passes. Each frame, `renderOcclusion` gathers the occlusion into its `target` after the scene pass, then `process` blurs it and darkens the image.
+
+```kotlin
+ao.renderOcclusion(commandEncoder, depthTarget.depthView, camera, hdrTarget.width, hdrTarget.height)
+post.process(commandEncoder, hdrTarget.view, hdrTarget.width, hdrTarget.height)
+```
+
+It darkens all light, not only ambient, so keep `intensity` subtle in bright scenes. `showOcclusion` shows only the occlusion to tune it.
+
+## Color Grading
+
+A [ColorGradeEffect](https://github.com/littlektframework/littlekt/blob/master/core/src/commonMain/kotlin/com/littlekt/graphics/postprocess/ColorGradeEffect.kt) grades the image through a lookup table. Put it after the `Tonemapper`. `bake` bakes a [ColorGrade](https://github.com/littlektframework/littlekt/blob/master/core/src/commonMain/kotlin/com/littlekt/graphics/postprocess/ColorGrade.kt) into the table, so no external tool is needed.
+
+```kotlin
+val colorGrade =
+    ColorGradeEffect(device).apply {
+        bake(
+            ColorGrade().apply {
+                lift.set(0f, 0.005f, 0.02f)
+                gamma.set(1f, 1f, 1f)
+                gain.set(1.06f, 1f, 0.9f)
+                contrast = 1.12f
+                saturation = 0.82f
+                temperature = 0.1f // warm above 0, cool below
+                tint = 0f // magenta above 0, green below
+            }
+        )
+        strength = 1f
+    }
+val post = PostProcessor(device).apply { effects += listOf(tonemapper, colorGrade) }
+```
+
+`bake` can be called again at any time. To use a table made in an image editor, set `lut` to a strip of `size` slices of `size` by `size`, such as 1024x32. Load it with a format that isn't sRGB, such as `RGBA8_UNORM`. `ColorGrade.neutral` writes a neutral strip to start from.
+
+```kotlin
+colorGrade.lut = resourcesVfs["grade.png"].readTexture(options = TextureOptions(format = TextureFormat.RGBA8_UNORM))
+```
+
+The effect releases its `bakedLut` but not a `lut` you set.
+
 ## Custom Effects
 
 A [ShaderPostEffect](https://github.com/littlektframework/littlekt/blob/master/core/src/commonMain/kotlin/com/littlekt/graphics/postprocess/ShaderPostEffect.kt) takes WGSL that defines `fn effect(uv: vec2f) -> vec4f` and returns the linear color at `uv`. It can use:
@@ -167,7 +250,7 @@ val tint =
 
 ### Depth Textures
 
-`depthTextureCount` adds depth textures `post_depth_0` to `post_depth_<depthTextureCount - 1>`, read with `post_load_depth_<i>(uv)`. `post_linear_depth(depth)` turns a depth into the distance from the camera set with `setCamera` or `setDepthRange`. Set `depthSampleCount` for a multisampled depth texture.
+`depthTextureCount` adds depth textures `post_depth_0` to `post_depth_<depthTextureCount - 1>`, read with `post_load_depth_<i>(uv)`. `post_linear_depth(depth)` turns a perspective depth into the distance from the camera set with `setCamera` or `setDepthRange`. Set `depthSampleCount` for a multisampled depth texture.
 
 ```kotlin
 val fog =
@@ -191,8 +274,31 @@ fog.setDepthTexture(0, depthTarget.depthView)
 fog.setCamera(camera)
 ```
 
+### Camera
+
+`setCamera` also sets `post.camera` to the camera's `view`, `projection`, `view_projection`, `inv_projection`, `inv_view_projection`, and `position`. `post_view_position(uv, depth)` and `post_world_position(uv, depth)` rebuild the position of a depth in view and world space, for perspective and orthographic cameras. Call `setCamera` each frame after the camera updates.
+
+```kotlin
+val heightTint =
+    ShaderPostEffect(
+        device,
+        """
+        fn effect(uv: vec2f) -> vec4f {
+            let color = textureSample(source, source_sampler, uv);
+            let world = post_world_position(uv, min(post_load_depth_0(uv), 1.0));
+            let low = clamp(-world.y, 0.0, 1.0);
+            return vec4f(mix(color.rgb, vec3f(0.0, 0.02, 0.05), low), color.a);
+        }
+        """,
+        depthTextureCount = 1,
+    )
+
+heightTint.setDepthTexture(0, depthTarget.depthView)
+heightTint.setCamera(camera)
+```
+
 Implement [PostEffect](https://github.com/littlektframework/littlekt/blob/master/core/src/commonMain/kotlin/com/littlekt/graphics/postprocess/PostEffect.kt) directly for anything else. Its `render` draws `source` over the whole pass in the given `format`.
 
 ## Example
 
-See the [PostProcessingExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/PostProcessingExample.kt) (`-postProcessing`) for bloom, a tonemapper, FXAA, a vignette, color adjustments, chromatic aberration, and a custom pixelate effect, each toggled by a number key. See the [VfxParticlesExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/VfxParticlesExample.kt) (`-vfxParticles`) for distortion. See the [SpotLightsExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/SpotLightsExample.kt) (`-spotLights`) for depth fog.
+See the [PostProcessingExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/PostProcessingExample.kt) (`-postProcessing`) for bloom, a tonemapper, FXAA, a vignette, color adjustments, chromatic aberration, and a custom pixelate effect, each toggled by a number key. See the [VfxParticlesExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/VfxParticlesExample.kt) (`-vfxParticles`) for distortion. See the [AtmosphereExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/AtmosphereExample.kt) (`-atmosphere`) for ambient occlusion, height fog, and a baked color grade, and the [SpotLightsExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/SpotLightsExample.kt) (`-spotLights`) for a `FogEffect` with a flashlight.

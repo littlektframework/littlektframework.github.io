@@ -58,6 +58,10 @@
         url: /docs/0.13.0/3d/shadows
       - title: "Transparency"
         url: /docs/0.13.0/3d/transparency
+      - title: "Layered Materials"
+        url: /docs/0.13.0/3d/layered-materials
+      - title: "Effect Materials"
+        url: /docs/0.13.0/3d/effect-materials
       - title: "HDR and Tonemapping"
         url: /docs/0.13.0/3d/hdr-and-tonemapping
       - title: "Image Based Lighting"
