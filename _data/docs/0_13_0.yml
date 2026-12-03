@@ -62,6 +62,8 @@
         url: /docs/0.13.0/3d/layered-materials
       - title: "Effect Materials"
         url: /docs/0.13.0/3d/effect-materials
+      - title: "Occlusion Cutout"
+        url: /docs/0.13.0/3d/occlusion-cutout
       - title: "HDR and Tonemapping"
         url: /docs/0.13.0/3d/hdr-and-tonemapping
       - title: "Image Based Lighting"
