@@ -109,6 +109,15 @@ run.speed = 1.5f
 
 `enableAnimation(index)` still switches to a clip at full weight at once, and `setAnimationWeight(index, weight)` sets a weight by hand. Both cancel any fade.
 
+### Inertialization
+
+Call `inertialize` right before switching clips with no fade, such as a dodge or death cutting off an attack. The model blends from its current pose and motion into the new clips over `duration`, which defaults to `Model.defaultInertia` (150ms), so the switch doesn't pop. `inertializing` is true while it blends.
+
+```kotlin
+fox.inertialize()
+fox.play("Roll", loop = false, fade = Duration.ZERO)
+```
+
 See the [SkinnedAnimationExample](https://github.com/littlektframework/littlekt/blob/master/examples/src/commonMain/kotlin/com/littlekt/examples/g3d/SkinnedAnimationExample.kt) (`-skinnedAnimation`) for crossfading, a play once clip, and footstep events.
 
 ## Environment and Lights
