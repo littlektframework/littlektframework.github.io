@@ -109,6 +109,15 @@ run.speed = 1.5f
 
 `enableAnimation(index)` still switches to a clip at full weight at once, and `setAnimationWeight(index, weight)` sets a weight by hand. Both cancel any fade.
 
+### Layers
+
+Play a clip over the others on only some nodes, such as an attack on the upper body while the legs run. `maskOf` builds the mask from a node and everything below it.
+
+```kotlin
+fox.playLayer("Attack", fox.maskOf("spine"), fade = 100.milliseconds)
+fox.stopLayer()
+```
+
 ### Inertialization
 
 Call `inertialize` right before switching clips with no fade, such as a dodge or death cutting off an attack. The model blends from its current pose and motion into the new clips over `duration`, which defaults to `Model.defaultInertia` (150ms), so the switch doesn't pop. `inertializing` is true while it blends.
