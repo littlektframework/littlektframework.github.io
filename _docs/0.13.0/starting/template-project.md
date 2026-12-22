@@ -25,6 +25,8 @@ Run `LwjglApp` to execute on the desktop.
 A custom deploy task is created specifically for JVM. Run the `package/packageFatJar` gradle task to create a fat
 executable JAR. This task can be tinkered with in the `build.gradle.kts` file.
 
+From LittleKt 0.13.2 on, add `attributes["Multi-Release"] = "true"` to the jar's `manifest` so LWJGL uses FFM.
+
 If and when the packages are renamed from `com.game.template.LwjglApp` to whatever, ensure to update the `jvm.mainClass`
 property in the `gradle.properties` file to ensure that the `packageFatJar` task will work properly.
 
