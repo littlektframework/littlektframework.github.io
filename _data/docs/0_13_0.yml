@@ -166,4 +166,6 @@
   children:
       - title: "WebGPU Profiling"
         url: /docs/0.13.0/debugging/webgpu-profiling
+      - title: "Headless"
+        url: /docs/0.13.0/debugging/headless
 
