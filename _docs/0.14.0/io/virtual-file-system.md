@@ -22,27 +22,29 @@ val value = buffer.readInt
 ```
 
 ## Key-Value Storage
-A simple key-value storage `KeyvalueStorage` interface is available that stores simple key-value in plain text in the application working directly `./storage`. 
+A simple key-value storage, `KeyValueStorage`, is available as `kvStorage` in the `Context`. On the JVM it's kept in plain text in `./.storage` in the application's working directory, on the web in the browser's local storage.
 
 ### Storing & loading Key-Values
 
 #### Store/Load ByteArray
 
 ```kotlin
-val myData: ByteArray = "testValue".decodeToByteArray()
-kv.store("myKey", myData)
+val myData: ByteArray = "testValue".encodeToByteArray()
+kvStorage.store("myKey", myData)
 // ...
-val buffer:ByteBuffer? = kv.load("myKey")
+val buffer: ByteBuffer? = kvStorage.load("myKey")
 ```
 
 #### Store/Load String
 
 ```kotlin
 val myData: String = "testValue"
-kv.store("myKey", myData)
+kvStorage.store("myKey", myData)
 // ...
-val loadData: String? = kv.load("myKey")
+val loadData: String? = kvStorage.loadString("myKey")
 ```
+
+The JVM writes strings in the background shortly after they are stored, and whatever is left when the game closes.
 
 ## Vfs
 
