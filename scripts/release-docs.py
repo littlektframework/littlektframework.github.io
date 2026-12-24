@@ -21,6 +21,7 @@ def read_versions():
 
 def write_versions(latest, upcoming):
     with open(VERSIONS, "w", encoding="utf-8", newline="\n") as file:
+        file.write(f'release: "{latest}"\n')
         file.write(f'latest: "{latest}"\n')
         if upcoming:
             file.write(f'next: "{upcoming}"\n')

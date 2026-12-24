@@ -13,9 +13,12 @@ Each version lives once in `_docs/<version>/`, using `/docs/<version>/` links, w
 `_data/versions.yml` picks which versions are also served at `/docs/` & `/docs/next/`:
 
 ```yaml
+release: "0.11.0"
 latest: "0.11.0"
 next: "0.12.0"
 ```
+
+`release` is the newest version on Maven Central, shown on the homepage & the latest docs. Bump it for patch releases, which share the docs of `latest`.
 
 ## Release docs
 
