@@ -38,7 +38,7 @@ Every `var`, including those of each layer, can be changed at any time. Changing
 
 ## Weights
 
-The weight of each layer comes from the RGBA channels of a `controlTexture`, red being the first layer.
+The weight of each layer comes from the RGBA channels of a `controlTexture`, red being the first layer. Layers without any weight at a pixel aren't sampled there, so painting only one or two layers at a time is faster.
 
 ```kotlin
 val floorMaterial =
